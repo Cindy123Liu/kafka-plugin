@@ -16,158 +16,156 @@
 
 package com.blibli.oss.kafka.sleuth;
 
-import org.junit.After;
-import org.junit.Rule;
-import org.junit.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.TraceContext;
+import io.micrometer.tracing.Tracer;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
-import org.springframework.cloud.sleuth.Span;
-import org.springframework.cloud.sleuth.Tracer;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /**
+ * Test for SleuthHelper with Micrometer Tracing.
+ * Migrated from Spring Cloud Sleuth to Micrometer Tracing for Spring Boot 3.x compatibility.
+ *
  * @author Eko Kurniawan Khannedy
  */
+@ExtendWith(MockitoExtension.class)
 public class SleuthHelperTest {
-
-  @Rule
-  public MockitoRule mockitoRule = MockitoJUnit.rule();
 
   @Mock
   private Tracer tracer;
 
-  @Captor
-  private ArgumentCaptor<Span> spanArgumentCaptor;
+  @Mock
+  private Span span;
 
-  @After
-  public void tearDown() throws Exception {
-    verifyNoMoreInteractions(tracer);
+  @Mock
+  private TraceContext traceContext;
+
+  @Mock
+  private Span.Builder spanBuilder;
+
+  @Test
+  public void testCreateSpanBuilderWithNullTracer() {
+    assertNull(SleuthHelper.createSpanBuilder(null, null));
+    assertNull(SleuthHelper.createSpanBuilder(null, Collections.emptyMap()));
   }
 
   @Test
-  public void testContinueSpan() throws Exception {
+  public void testCreateSpanBuilderWithNullMap() {
+    assertNull(SleuthHelper.createSpanBuilder(tracer, null));
+    assertNull(SleuthHelper.createSpanBuilder(tracer, Collections.emptyMap()));
+  }
 
-    SleuthHelper.continueSpan(null, null);
-    SleuthHelper.continueSpan(null, Collections.emptyMap());
-    SleuthHelper.continueSpan(tracer, null);
-
-    verifyNoMoreInteractions(tracer);
-
+  @Test
+  public void testCreateSpanBuilderWithMissingIds() {
     Map<String, String> map = new HashMap<>();
+    map.put(SleuthHelper.TRACE_ID_NAME, "traceId123");
+    assertNull(SleuthHelper.createSpanBuilder(tracer, map));
 
-    map.put(Span.SPAN_NAME_NAME, "blibli");
-    map.put(Span.PARENT_ID_NAME, "1,2");
-    map.put(Span.TRACE_ID_NAME, "1");
-    map.put(Span.PROCESS_ID_NAME, "process");
-    map.put(Span.SPAN_ID_NAME, "1");
-    map.put(Span.SPAN_BAGGAGE_HEADER_PREFIX + "1", "1");
-    map.put(Span.SPAN_BAGGAGE_HEADER_PREFIX + "2", "2");
-
-    SleuthHelper.continueSpan(tracer, map);
-
-    verify(tracer).continueSpan(spanArgumentCaptor.capture());
-
-    Span span = spanArgumentCaptor.getValue();
-    assertEquals(map.get(Span.SPAN_NAME_NAME), span.getName());
-    assertEquals(map.get(Span.TRACE_ID_NAME), String.valueOf(span.getTraceId()));
-    assertEquals(map.get(Span.PROCESS_ID_NAME), span.getProcessId());
-    assertEquals(map.get(Span.SPAN_ID_NAME), String.valueOf(span.getSpanId()));
-    assertEquals(map.get(Span.SPAN_BAGGAGE_HEADER_PREFIX + "1"), span.getBaggageItem("1"));
-    assertEquals(map.get(Span.SPAN_BAGGAGE_HEADER_PREFIX + "2"), span.getBaggageItem("2"));
+    map.clear();
+    map.put(SleuthHelper.SPAN_ID_NAME, "spanId123");
+    assertNull(SleuthHelper.createSpanBuilder(tracer, map));
   }
 
   @Test
-  public void testJoinSpan() throws Exception {
-
-    SleuthHelper.joinSpan(null, null);
-    SleuthHelper.joinSpan(null, Collections.emptyMap());
-    SleuthHelper.joinSpan(tracer, null);
-
-    verifyNoMoreInteractions(tracer);
-
+  public void testCreateSpanBuilderWithValidData() {
     Map<String, String> map = new HashMap<>();
+    map.put(SleuthHelper.TRACE_ID_NAME, "traceId123");
+    map.put(SleuthHelper.SPAN_ID_NAME, "spanId123");
 
-    map.put(Span.SPAN_NAME_NAME, "blibli");
-    map.put(Span.PARENT_ID_NAME, "1,2");
-    map.put(Span.TRACE_ID_NAME, "1");
-    map.put(Span.PROCESS_ID_NAME, "process");
-    map.put(Span.SPAN_ID_NAME, "1");
-    map.put(Span.SPAN_BAGGAGE_HEADER_PREFIX + "1", "1");
-    map.put(Span.SPAN_BAGGAGE_HEADER_PREFIX + "2", "2");
+    when(tracer.spanBuilder()).thenReturn(spanBuilder);
 
-    SleuthHelper.joinSpan(tracer, map);
+    Span.Builder result = SleuthHelper.createSpanBuilder(tracer, map);
 
-    verify(tracer).createSpan(eq("blibli"), spanArgumentCaptor.capture());
-
-    Span span = spanArgumentCaptor.getValue();
-    assertEquals(map.get(Span.SPAN_NAME_NAME), span.getName());
-    assertEquals(map.get(Span.TRACE_ID_NAME), String.valueOf(span.getTraceId()));
-    assertEquals(map.get(Span.PROCESS_ID_NAME), span.getProcessId());
-    assertEquals(map.get(Span.SPAN_ID_NAME), String.valueOf(span.getSpanId()));
-    assertEquals(map.get(Span.SPAN_BAGGAGE_HEADER_PREFIX + "1"), span.getBaggageItem("1"));
-    assertEquals(map.get(Span.SPAN_BAGGAGE_HEADER_PREFIX + "2"), span.getBaggageItem("2"));
+    assertNotNull(result);
+    verify(tracer).spanBuilder();
   }
 
   @Test
-  public void testNullSpan() throws Exception {
-    assertEquals(Collections.EMPTY_MAP, SleuthHelper.toMap(null));
+  public void testNullSpan() {
+    assertEquals(Collections.emptyMap(), SleuthHelper.toMap(null));
   }
 
   @Test
-  public void testFromMap() throws Exception {
-    Map<String, String> map = new HashMap<String, String>();
-
-    map.put(Span.SPAN_NAME_NAME, "blibli");
-    map.put(Span.PARENT_ID_NAME, "1,2");
-    map.put(Span.TRACE_ID_NAME, "1");
-    map.put(Span.PROCESS_ID_NAME, "process");
-    map.put(Span.SPAN_ID_NAME, "1");
-    map.put(Span.SPAN_BAGGAGE_HEADER_PREFIX + "1", "1");
-    map.put(Span.SPAN_BAGGAGE_HEADER_PREFIX + "2", "2");
-
-    Span span = SleuthHelper.fromMap(map);
-
-    assertEquals("blibli", span.getName());
-    assertEquals(Long.valueOf(1L), span.getParents().get(0));
-    assertEquals(Long.valueOf(2L), span.getParents().get(1));
-    assertEquals(1L, span.getTraceId());
-    assertEquals(1L, span.getSpanId());
-    assertEquals("process", span.getProcessId());
-    assertEquals("1", span.getBaggageItem("1"));
-    assertEquals("2", span.getBaggageItem("2"));
-  }
-
-  @Test
-  public void testToMap() throws Exception {
-    Span span = Span.builder()
-        .name("blibli")
-        .parent(1L)
-        .parent(2L)
-        .traceId(1L)
-        .processId("process")
-        .spanId(1L)
-        .baggage("1", "1")
-        .baggage("2", "2")
-        .build();
+  public void testToMapWithValidSpan() {
+    when(span.context()).thenReturn(traceContext);
+    when(traceContext.traceId()).thenReturn("traceId123");
+    when(traceContext.spanId()).thenReturn("spanId456");
+    when(traceContext.parentId()).thenReturn("parentId789");
+    when(traceContext.sampled()).thenReturn(true);
 
     Map<String, String> map = SleuthHelper.toMap(span);
 
-    assertEquals("blibli", map.get(Span.SPAN_NAME_NAME));
-    assertEquals("1,2", map.get(Span.PARENT_ID_NAME));
-    assertEquals("1", map.get(Span.TRACE_ID_NAME));
-    assertEquals("1", map.get(Span.SPAN_ID_NAME));
-    assertEquals("process", map.get(Span.PROCESS_ID_NAME));
-    assertEquals("1", map.get(Span.SPAN_BAGGAGE_HEADER_PREFIX + "1"));
-    assertEquals("2", map.get(Span.SPAN_BAGGAGE_HEADER_PREFIX + "2"));
+    assertEquals("traceId123", map.get(SleuthHelper.TRACE_ID_NAME));
+    assertEquals("spanId456", map.get(SleuthHelper.SPAN_ID_NAME));
+    assertEquals("parentId789", map.get(SleuthHelper.PARENT_SPAN_ID_NAME));
+    assertEquals("true", map.get(SleuthHelper.SAMPLED_NAME));
+  }
+
+  @Test
+  public void testToMapWithNullParentId() {
+    when(span.context()).thenReturn(traceContext);
+    when(traceContext.traceId()).thenReturn("traceId123");
+    when(traceContext.spanId()).thenReturn("spanId456");
+    when(traceContext.parentId()).thenReturn(null);
+    when(traceContext.sampled()).thenReturn(false);
+
+    Map<String, String> map = SleuthHelper.toMap(span);
+
+    assertEquals("traceId123", map.get(SleuthHelper.TRACE_ID_NAME));
+    assertEquals("spanId456", map.get(SleuthHelper.SPAN_ID_NAME));
+    assertNull(map.get(SleuthHelper.PARENT_SPAN_ID_NAME));
+    assertEquals("false", map.get(SleuthHelper.SAMPLED_NAME));
+  }
+
+  @Test
+  public void testGetTraceId() {
+    Map<String, String> map = new HashMap<>();
+    map.put(SleuthHelper.TRACE_ID_NAME, "traceId123");
+
+    assertEquals("traceId123", SleuthHelper.getTraceId(map));
+    assertNull(SleuthHelper.getTraceId(null));
+  }
+
+  @Test
+  public void testGetSpanId() {
+    Map<String, String> map = new HashMap<>();
+    map.put(SleuthHelper.SPAN_ID_NAME, "spanId456");
+
+    assertEquals("spanId456", SleuthHelper.getSpanId(map));
+    assertNull(SleuthHelper.getSpanId(null));
+  }
+
+  @Test
+  public void testGetParentSpanId() {
+    Map<String, String> map = new HashMap<>();
+    map.put(SleuthHelper.PARENT_SPAN_ID_NAME, "parentId789");
+
+    assertEquals("parentId789", SleuthHelper.getParentSpanId(map));
+    assertNull(SleuthHelper.getParentSpanId(null));
+  }
+
+  @Test
+  public void testIsSampled() {
+    Map<String, String> map = new HashMap<>();
+    map.put(SleuthHelper.SAMPLED_NAME, "true");
+    assertTrue(SleuthHelper.isSampled(map));
+
+    map.put(SleuthHelper.SAMPLED_NAME, "false");
+    assertFalse(SleuthHelper.isSampled(map));
+
+    map.clear();
+    assertTrue(SleuthHelper.isSampled(map));
+
+    assertTrue(SleuthHelper.isSampled(null));
   }
 
 }

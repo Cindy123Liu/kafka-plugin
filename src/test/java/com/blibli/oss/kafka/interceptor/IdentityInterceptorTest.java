@@ -20,26 +20,24 @@ import com.blibli.oss.kafka.interceptor.events.ProducerEvent;
 import com.blibli.oss.kafka.properties.KafkaProperties;
 import lombok.Builder;
 import lombok.Data;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
 /**
  * @author Eko Kurniawan Khannedy
  */
+@ExtendWith(MockitoExtension.class)
 public class IdentityInterceptorTest {
 
   public static final String EVENT_ID = "eventId";
   public static final String EVENT_ID_VALUE = "id";
-  @Rule
-  public MockitoRule mockitoRule = MockitoJUnit.rule();
 
   @Mock
   private KafkaProperties kafkaProperties;
@@ -57,7 +55,7 @@ public class IdentityInterceptorTest {
       .value(sampleData)
       .build();
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     when(modelProperties.getIdentity()).thenReturn(EVENT_ID);
     when(kafkaProperties.getModel()).thenReturn(modelProperties);

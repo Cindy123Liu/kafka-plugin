@@ -20,26 +20,24 @@ import com.blibli.oss.kafka.interceptor.events.ProducerEvent;
 import com.blibli.oss.kafka.properties.KafkaProperties;
 import lombok.Builder;
 import lombok.Data;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.when;
 
 /**
  * @author Eko Kurniawan Khannedy
  */
+@ExtendWith(MockitoExtension.class)
 public class RoutingInterceptorTest {
 
   public static final String ROUTING_ID = "routingId";
-  @Rule
-  public MockitoRule mockitoRule = MockitoJUnit.rule();
 
   @Mock
   private KafkaProperties.ModelProperties modelProperties;
@@ -55,7 +53,7 @@ public class RoutingInterceptorTest {
       .value(sampleData)
       .build();
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     when(modelProperties.getRouting()).thenReturn(ROUTING_ID);
   }

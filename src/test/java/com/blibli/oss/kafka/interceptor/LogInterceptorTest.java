@@ -19,25 +19,25 @@ package com.blibli.oss.kafka.interceptor;
 import com.blibli.oss.kafka.interceptor.events.ConsumerEvent;
 import com.blibli.oss.kafka.interceptor.events.ProducerEvent;
 import com.blibli.oss.kafka.properties.KafkaProperties;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.core.Ordered;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
 /**
  * @author Eko Kurniawan Khannedy
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 public class LogInterceptorTest {
-
-  @Rule
-  public MockitoRule mockitoRule = MockitoJUnit.rule();
 
   @Mock
   private KafkaProperties.LogProperties logProperties;
@@ -51,7 +51,7 @@ public class LogInterceptorTest {
   @InjectMocks
   private LogInterceptor logInterceptor;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     when(logProperties.isBeforeConsume()).thenReturn(true);
     when(logProperties.isBeforeSend()).thenReturn(true);
@@ -75,6 +75,6 @@ public class LogInterceptorTest {
 
   @Test
   public void testGetOrder() {
-    Assert.assertEquals(Ordered.LOWEST_PRECEDENCE, logInterceptor.getOrder());
+    assertEquals(Ordered.LOWEST_PRECEDENCE, logInterceptor.getOrder());
   }
 }

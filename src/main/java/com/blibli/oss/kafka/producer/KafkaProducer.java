@@ -16,8 +16,8 @@
 
 package com.blibli.oss.kafka.producer;
 
+import io.reactivex.rxjava3.core.Single;
 import org.springframework.kafka.support.SendResult;
-import rx.Single;
 
 /**
  * @author Eko Kurniawan Khannedy

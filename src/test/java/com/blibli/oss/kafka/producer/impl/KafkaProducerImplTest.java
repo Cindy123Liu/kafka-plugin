@@ -1,18 +1,19 @@
 package com.blibli.oss.kafka.producer.impl;
 
 import com.blibli.oss.kafka.producer.PlainKafkaProducer;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.kafka.support.SendResult;
-import org.springframework.util.concurrent.SettableListenableFuture;
 
-import static org.junit.Assert.*;
+import java.util.concurrent.CompletableFuture;
+
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+@ExtendWith(MockitoExtension.class)
 public class KafkaProducerImplTest {
 
   public static final String TOPIC = "topic";
@@ -20,8 +21,6 @@ public class KafkaProducerImplTest {
   public static final String MESSAGE = "object";
   public static final Integer PARTITION = 1;
   public static final Long TIMESTAMP = 1L;
-  @Rule
-  public MockitoRule mockitoRule = MockitoJUnit.rule();
 
   @Mock
   private PlainKafkaProducer plainKafkaProducer;
@@ -34,13 +33,12 @@ public class KafkaProducerImplTest {
 
   @Test
   public void testSend() {
-    SettableListenableFuture<SendResult<String, String>> future = new SettableListenableFuture<>();
-    future.set(sendResult);
+    CompletableFuture<SendResult<String, String>> future = CompletableFuture.completedFuture(sendResult);
 
     when(plainKafkaProducer.send(TOPIC, KEY, MESSAGE, PARTITION, TIMESTAMP))
       .thenReturn(future);
 
-    SendResult<String, String> result = kafkaProducer.send(TOPIC, KEY, MESSAGE, PARTITION, TIMESTAMP).toBlocking().value();
+    SendResult<String, String> result = kafkaProducer.send(TOPIC, KEY, MESSAGE, PARTITION, TIMESTAMP).blockingGet();
 
     assertSame(result, sendResult);
   }

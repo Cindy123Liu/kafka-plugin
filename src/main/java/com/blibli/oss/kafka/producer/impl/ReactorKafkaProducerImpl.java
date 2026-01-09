@@ -15,9 +15,6 @@ public class ReactorKafkaProducerImpl implements ReactorKafkaProducer {
 
   @Override
   public Mono<SendResult<String, String>> send(String topic, String key, Object message, Integer partition, Long timestamp) {
-    return Mono.create(sink ->
-      plainKafkaProducer.send(topic, key, message, partition, timestamp)
-        .addCallback(sink::success, sink::error)
-    );
+    return Mono.fromFuture(plainKafkaProducer.send(topic, key, message, partition, timestamp));
   }
 }
