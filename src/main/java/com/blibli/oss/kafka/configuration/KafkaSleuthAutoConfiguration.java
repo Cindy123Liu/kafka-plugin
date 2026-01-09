@@ -20,16 +20,18 @@ import com.blibli.oss.kafka.properties.KafkaProperties;
 import com.blibli.oss.kafka.sleuth.SleuthSpanConsumerInterceptor;
 import com.blibli.oss.kafka.sleuth.SleuthSpanProducerInterceptor;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.tracing.Tracer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.cloud.sleuth.Tracer;
-import org.springframework.cloud.sleuth.autoconfig.SleuthProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.KafkaTemplate;
 
 /**
+ * Auto-configuration for distributed tracing integration.
+ * Migrated from Spring Cloud Sleuth to Micrometer Tracing for Spring Boot 3.x compatibility.
+ *
  * @author Eko Kurniawan Khannedy
  */
 @Configuration
@@ -46,9 +48,8 @@ public class KafkaSleuthAutoConfiguration {
   @Bean
   public SleuthSpanConsumerInterceptor sleuthSpanConsumerInterceptor(@Autowired KafkaProperties kafkaProperties,
                                                                      @Autowired ObjectMapper objectMapper,
-                                                                     @Autowired Tracer tracer,
-                                                                     @Autowired SleuthProperties sleuthProperties) {
-    return new SleuthSpanConsumerInterceptor(kafkaProperties.getModel(), objectMapper, tracer, sleuthProperties);
+                                                                     @Autowired Tracer tracer) {
+    return new SleuthSpanConsumerInterceptor(kafkaProperties.getModel(), objectMapper, tracer);
   }
 
 }

@@ -19,48 +19,49 @@ package com.blibli.oss.kafka.sleuth;
 import com.blibli.oss.kafka.interceptor.events.ConsumerEvent;
 import com.blibli.oss.kafka.interceptor.events.ProducerEvent;
 import com.blibli.oss.kafka.properties.KafkaProperties;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.TraceContext;
+import io.micrometer.tracing.Tracer;
 import lombok.Builder;
 import lombok.Data;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
-import org.springframework.cloud.sleuth.Span;
-import org.springframework.cloud.sleuth.Tracer;
-import org.springframework.cloud.sleuth.autoconfig.SleuthProperties;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.core.Ordered;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
 /**
+ * Test for SleuthSpanProducerInterceptor with Micrometer Tracing.
+ * Migrated from Spring Cloud Sleuth to Micrometer Tracing for Spring Boot 3.x compatibility.
+ *
  * @author Eko Kurniawan Khannedy
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 public class SleuthSpanProducerInterceptorTest {
 
   public static final String SPAN = "span";
-  public static final Span SPAN_OBJECT = Span.builder()
-    .processId("processId")
-    .spanId(41841094L)
-    .traceId(234248923L)
-    .name("name")
-    .build();
-  @Rule
-  public MockitoRule mockitoRule = MockitoJUnit.rule();
 
   @Mock
   private KafkaProperties.ModelProperties modelProperties;
 
   @Mock
   private Tracer tracer;
+
+  @Mock
+  private Span mockSpan;
+
+  @Mock
+  private TraceContext traceContext;
 
   private SampleData sampleData = SampleData.builder()
     .build();
@@ -74,7 +75,7 @@ public class SleuthSpanProducerInterceptorTest {
 
   private SleuthSpanProducerInterceptor sleuthSpanProducerInterceptor;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     sleuthSpanProducerInterceptor = new SleuthSpanProducerInterceptor(modelProperties, tracer);
 
@@ -82,16 +83,43 @@ public class SleuthSpanProducerInterceptorTest {
   }
 
   @Test
-  public void beforeSend() {
+  public void beforeSendWithNoCurrentSpan() {
+    when(tracer.currentSpan()).thenReturn(null);
+    when(tracer.nextSpan()).thenReturn(mockSpan);
+    when(mockSpan.name(anyString())).thenReturn(mockSpan);
+    when(mockSpan.start()).thenReturn(mockSpan);
+    when(mockSpan.context()).thenReturn(traceContext);
+    when(traceContext.traceId()).thenReturn("traceId123");
+    when(traceContext.spanId()).thenReturn("spanId456");
+    when(traceContext.parentId()).thenReturn(null);
+    when(traceContext.sampled()).thenReturn(true);
+
     sleuthSpanProducerInterceptor.beforeSend(producerEvent);
-    assertEquals(sampleData.getSpan(), Collections.emptyMap());
-    verify(tracer, times(2)).getCurrentSpan();
-    verify(tracer).createSpan("kafka:producer:" + producerEvent.getTopic());
+
+    verify(tracer).currentSpan();
+    verify(tracer).nextSpan();
+    verify(mockSpan).name("kafka:producer:" + producerEvent.getTopic());
+    verify(mockSpan).start();
+  }
+
+  @Test
+  public void beforeSendWithExistingSpan() {
+    when(tracer.currentSpan()).thenReturn(mockSpan);
+    when(mockSpan.context()).thenReturn(traceContext);
+    when(traceContext.traceId()).thenReturn("traceId123");
+    when(traceContext.spanId()).thenReturn("spanId456");
+    when(traceContext.parentId()).thenReturn(null);
+    when(traceContext.sampled()).thenReturn(true);
+
+    sleuthSpanProducerInterceptor.beforeSend(producerEvent);
+
+    verify(tracer).currentSpan();
+    verify(tracer, never()).nextSpan();
   }
 
   @Test
   public void testGetOrder() {
-    assertEquals(Ordered.HIGHEST_PRECEDENCE , sleuthSpanProducerInterceptor.getOrder());
+    assertEquals(Ordered.HIGHEST_PRECEDENCE, sleuthSpanProducerInterceptor.getOrder());
   }
 
   @Data

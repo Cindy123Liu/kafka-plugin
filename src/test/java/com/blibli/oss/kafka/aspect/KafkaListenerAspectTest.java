@@ -23,9 +23,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Builder;
 import lombok.Data;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -34,17 +33,15 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.context.junit4.SpringRunner;
 
 import java.io.IOException;
 
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.*;
 
 /**
  * @author Eko Kurniawan Khannedy
  */
-@RunWith(SpringRunner.class)
 @SpringBootTest(classes = KafkaListenerAspectTest.Application.class)
 @TestPropertySource(properties = {
     "kafka.plugin.aspectj=true"
@@ -72,11 +69,11 @@ public class KafkaListenerAspectTest {
   @Autowired
   private ObjectMapper objectMapper;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    when(myInterceptor.isSupport(anyObject(), anyObject()))
+    when(myInterceptor.isSupport(any(), any()))
         .thenReturn(true);
-    when(myInterceptorSkip.isSupport(anyObject(), anyObject()))
+    when(myInterceptorSkip.isSupport(any(), any()))
         .thenReturn(false);
   }
 

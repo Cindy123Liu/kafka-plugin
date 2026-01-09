@@ -20,11 +20,12 @@ import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Eko Kurniawan Khannedy
@@ -51,7 +52,7 @@ public class JsonTest {
     Map<String, String> map = objectMapper.readValue(jsonParser, new TypeReference<Map<String, String>>() {
     });
 
-    Assert.assertEquals("value", span.get("key1").asText());
-    Assert.assertEquals("value", map.get("key1"));
+    assertEquals("value", span.get("key1").asText());
+    assertEquals("value", map.get("key1"));
   }
 }

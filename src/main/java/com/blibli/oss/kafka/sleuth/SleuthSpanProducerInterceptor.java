@@ -19,9 +19,10 @@ package com.blibli.oss.kafka.sleuth;
 import com.blibli.oss.kafka.interceptor.KafkaProducerInterceptor;
 import com.blibli.oss.kafka.interceptor.events.ProducerEvent;
 import com.blibli.oss.kafka.properties.KafkaProperties;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
-import org.springframework.cloud.sleuth.Tracer;
 import org.springframework.core.Ordered;
 
 import java.beans.PropertyDescriptor;
@@ -29,6 +30,9 @@ import java.lang.reflect.Method;
 import java.util.Map;
 
 /**
+ * Producer interceptor for distributed tracing context propagation.
+ * Migrated from Spring Cloud Sleuth to Micrometer Tracing for Spring Boot 3.x compatibility.
+ *
  * @author Eko Kurniawan Khannedy
  */
 @Slf4j
@@ -52,13 +56,15 @@ public class SleuthSpanProducerInterceptor implements KafkaProducerInterceptor {
       Method method = descriptor.getWriteMethod();
       if (method != null) {
         try {
-          if (tracer.getCurrentSpan() == null) {
+          Span currentSpan = tracer.currentSpan();
+          if (currentSpan == null) {
             String name = KAFKA_COMPONENT + ":" + event.getTopic();
-            tracer.createSpan(name);
-            log.debug("Sleuth span is not available, create new one");
+            Span newSpan = tracer.nextSpan().name(name).start();
+            currentSpan = newSpan;
+            log.debug("Tracing span is not available, create new one");
           }
 
-          Map<String, String> span = SleuthHelper.toMap(tracer.getCurrentSpan());
+          Map<String, String> span = SleuthHelper.toMap(currentSpan);
           method.invoke(event.getValue(), span);
           log.debug("Inject trace span {} to message", span);
         } catch (Throwable e) {

@@ -18,8 +18,8 @@ package com.blibli.oss.kafka.producer.impl;
 
 import com.blibli.oss.kafka.producer.KafkaProducer;
 import com.blibli.oss.kafka.producer.PlainKafkaProducer;
+import io.reactivex.rxjava3.core.Single;
 import org.springframework.kafka.support.SendResult;
-import rx.Single;
 
 /**
  * @author Eko Kurniawan Khannedy
@@ -34,6 +34,6 @@ public class KafkaProducerImpl implements KafkaProducer {
 
   @Override
   public Single<SendResult<String, String>> send(String topic, String key, Object message, Integer partition, Long timestamp) {
-    return Single.from(plainKafkaProducer.send(topic, key, message, partition, timestamp));
+    return Single.fromCompletionStage(plainKafkaProducer.send(topic, key, message, partition, timestamp));
   }
 }

@@ -14,10 +14,9 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
-import org.springframework.util.concurrent.ListenableFuture;
-import org.springframework.util.concurrent.SettableListenableFuture;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 @Slf4j
 public class PlainKafkaProducerImpl implements PlainKafkaProducer, InitializingBean, ApplicationContextAware {
@@ -46,7 +45,7 @@ public class PlainKafkaProducerImpl implements PlainKafkaProducer, InitializingB
   }
 
   @Override
-  public ListenableFuture<SendResult<String, String>> send(String topic, String key, Object message, Integer partition, Long timestamp) {
+  public CompletableFuture<SendResult<String, String>> send(String topic, String key, Object message, Integer partition, Long timestamp) {
     try {
       ProducerEvent event = ProducerEvent.builder()
         .key(key)
@@ -63,8 +62,8 @@ public class PlainKafkaProducerImpl implements PlainKafkaProducer, InitializingB
         new ProducerRecord<>(event.getTopic(), event.getPartition(), event.getTimestamp(), event.getKey(), json)
       );
     } catch (JsonProcessingException e) {
-      SettableListenableFuture<SendResult<String, String>> future = new SettableListenableFuture<>();
-      future.setException(e);
+      CompletableFuture<SendResult<String, String>> future = new CompletableFuture<>();
+      future.completeExceptionally(e);
       return future;
     }
   }

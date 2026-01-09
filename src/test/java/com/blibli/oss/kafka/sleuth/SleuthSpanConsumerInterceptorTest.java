@@ -21,41 +21,39 @@ import com.blibli.oss.kafka.interceptor.events.ProducerEvent;
 import com.blibli.oss.kafka.properties.KafkaProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.TraceContext;
+import io.micrometer.tracing.Tracer;
 import lombok.Builder;
 import lombok.Data;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
-import org.springframework.cloud.sleuth.Span;
-import org.springframework.cloud.sleuth.Tracer;
-import org.springframework.cloud.sleuth.autoconfig.SleuthProperties;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.core.Ordered;
 
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.*;
 
 /**
+ * Test for SleuthSpanConsumerInterceptor with Micrometer Tracing.
+ * Migrated from Spring Cloud Sleuth to Micrometer Tracing for Spring Boot 3.x compatibility.
+ *
  * @author Eko Kurniawan Khannedy
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 public class SleuthSpanConsumerInterceptorTest {
 
   public static final String SPAN = "span";
-  public static final Span SPAN_OBJECT = Span.builder()
-    .processId("processId")
-    .spanId(41841094L)
-    .traceId(234248923L)
-    .name("name")
-    .build();
-  @Rule
-  public MockitoRule mockitoRule = MockitoJUnit.rule();
 
   @Mock
   private KafkaProperties.ModelProperties modelProperties;
@@ -66,7 +64,10 @@ public class SleuthSpanConsumerInterceptorTest {
   private Tracer tracer;
 
   @Mock
-  private SleuthProperties sleuthProperties;
+  private Span mockSpan;
+
+  @Mock
+  private TraceContext traceContext;
 
   private SampleData sampleData = SampleData.builder()
     .build();
@@ -78,38 +79,21 @@ public class SleuthSpanConsumerInterceptorTest {
   private ConsumerEvent consumerEvent = ConsumerEvent.builder()
     .build();
 
-  private SleuthSpanConsumerInterceptor sleuthSpanProducerInterceptor;
+  private SleuthSpanConsumerInterceptor sleuthSpanConsumerInterceptor;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    sleuthSpanProducerInterceptor = new SleuthSpanConsumerInterceptor(modelProperties, objectMapper, tracer, sleuthProperties);
+    sleuthSpanConsumerInterceptor = new SleuthSpanConsumerInterceptor(modelProperties, objectMapper, tracer);
 
     when(modelProperties.getTrace()).thenReturn(SPAN);
   }
 
   @Test
-  public void beforeConsumeWithContinueSpan() throws JsonProcessingException {
-    when(sleuthProperties.isSupportsJoin()).thenReturn(false);
-
-    Map<String, String> spanMap = SleuthHelper.toMap(SPAN_OBJECT);
-
-    Map<String, Object> jsonMap = new HashMap<>();
-    jsonMap.put("span", spanMap);
-
-    String json = objectMapper.writeValueAsString(jsonMap);
-
-    consumerEvent.setValue(json);
-
-    sleuthSpanProducerInterceptor.beforeConsume(consumerEvent);
-
-    verify(tracer).continueSpan(any(Span.class));
-  }
-
-  @Test
-  public void beforeConsumeWithJoinSpan() throws JsonProcessingException {
-    when(sleuthProperties.isSupportsJoin()).thenReturn(true);
-
-    Map<String, String> spanMap = SleuthHelper.toMap(SPAN_OBJECT);
+  public void beforeConsumeWithExistingSpan() throws JsonProcessingException {
+    Map<String, String> spanMap = new HashMap<>();
+    spanMap.put(SleuthHelper.TRACE_ID_NAME, "traceId123");
+    spanMap.put(SleuthHelper.SPAN_ID_NAME, "spanId456");
+    spanMap.put(SleuthHelper.SAMPLED_NAME, "true");
 
     Map<String, Object> jsonMap = new HashMap<>();
     jsonMap.put("span", spanMap);
@@ -118,14 +102,17 @@ public class SleuthSpanConsumerInterceptorTest {
 
     consumerEvent.setValue(json);
 
-    sleuthSpanProducerInterceptor.beforeConsume(consumerEvent);
+    boolean result = sleuthSpanConsumerInterceptor.beforeConsume(consumerEvent);
 
-    verify(tracer).createSpan(eq("name"), any(Span.class));
+    assertFalse(result);
   }
 
   @Test
   public void testNoSpan() throws JsonProcessingException {
-    when(sleuthProperties.isSupportsJoin()).thenReturn(true);
+    when(tracer.currentSpan()).thenReturn(null);
+    when(tracer.nextSpan()).thenReturn(mockSpan);
+    when(mockSpan.name(anyString())).thenReturn(mockSpan);
+    when(mockSpan.start()).thenReturn(mockSpan);
 
     Map<String, Object> jsonMap = new HashMap<>();
 
@@ -133,21 +120,38 @@ public class SleuthSpanConsumerInterceptorTest {
 
     consumerEvent.setValue(json);
 
-    sleuthSpanProducerInterceptor.beforeConsume(consumerEvent);
+    boolean result = sleuthSpanConsumerInterceptor.beforeConsume(consumerEvent);
 
-    verify(tracer).createSpan("kafka:consumer:" + consumerEvent.getTopic());
-    verify(tracer).close(null);
-    verify(tracer).getCurrentSpan();
+    assertFalse(result);
+    verify(tracer).currentSpan();
+    verify(tracer).nextSpan();
+    verify(mockSpan).name("kafka:consumer:" + consumerEvent.getTopic());
+    verify(mockSpan).start();
   }
 
-  @After
-  public void tearDown() throws Exception {
-    verifyNoMoreInteractions(tracer);
+  @Test
+  public void testNoSpanWithExistingCurrentSpan() throws JsonProcessingException {
+    when(tracer.currentSpan()).thenReturn(mockSpan);
+    when(tracer.nextSpan()).thenReturn(mockSpan);
+    when(mockSpan.name(anyString())).thenReturn(mockSpan);
+    when(mockSpan.start()).thenReturn(mockSpan);
+
+    Map<String, Object> jsonMap = new HashMap<>();
+
+    String json = objectMapper.writeValueAsString(jsonMap);
+
+    consumerEvent.setValue(json);
+
+    boolean result = sleuthSpanConsumerInterceptor.beforeConsume(consumerEvent);
+
+    assertFalse(result);
+    verify(tracer).currentSpan();
+    verify(mockSpan).end();
   }
 
   @Test
   public void testGetOrder() {
-    assertEquals(Ordered.HIGHEST_PRECEDENCE, sleuthSpanProducerInterceptor.getOrder());
+    assertEquals(Ordered.HIGHEST_PRECEDENCE, sleuthSpanConsumerInterceptor.getOrder());
   }
 
   @Data

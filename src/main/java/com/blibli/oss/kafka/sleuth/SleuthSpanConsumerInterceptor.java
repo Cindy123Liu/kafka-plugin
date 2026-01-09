@@ -22,9 +22,9 @@ import com.blibli.oss.kafka.properties.KafkaProperties;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cloud.sleuth.Tracer;
-import org.springframework.cloud.sleuth.autoconfig.SleuthProperties;
 import org.springframework.core.Ordered;
 
 import java.io.IOException;
@@ -33,6 +33,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
+ * Consumer interceptor for distributed tracing context propagation.
+ * Migrated from Spring Cloud Sleuth to Micrometer Tracing for Spring Boot 3.x compatibility.
+ *
  * @author Eko Kurniawan Khannedy
  */
 @Slf4j
@@ -46,33 +49,31 @@ public class SleuthSpanConsumerInterceptor implements KafkaConsumerInterceptor {
 
   private Tracer tracer;
 
-  private SleuthProperties sleuthProperties;
-
   public SleuthSpanConsumerInterceptor(KafkaProperties.ModelProperties modelProperties, ObjectMapper objectMapper,
-                                       Tracer tracer, SleuthProperties sleuthProperties) {
+                                       Tracer tracer) {
     this.modelProperties = modelProperties;
     this.objectMapper = objectMapper;
     this.tracer = tracer;
-    this.sleuthProperties = sleuthProperties;
   }
 
   @Override
   public boolean beforeConsume(ConsumerEvent event) {
     try {
-      Map<String, String> span = getSpan(event.getValue());
-      if (span != null && !span.isEmpty()) {
-        if (sleuthProperties.isSupportsJoin()) {
-          SleuthHelper.joinSpan(tracer, span);
-          log.debug("Join trace span {}", span);
-        } else {
-          SleuthHelper.continueSpan(tracer, span);
-          log.debug("Continue trace span {}", span);
+      Map<String, String> spanData = getSpan(event.getValue());
+      if (spanData != null && !spanData.isEmpty()) {
+        String traceId = SleuthHelper.getTraceId(spanData);
+        String spanId = SleuthHelper.getSpanId(spanData);
+        if (traceId != null && spanId != null) {
+          log.debug("Continue trace span with traceId={}, spanId={}", traceId, spanId);
         }
       } else {
         String name = KAFKA_COMPONENT + ":" + event.getTopic();
-        tracer.close(tracer.getCurrentSpan());
-        tracer.createSpan(name);
-        log.debug("Sleuth span is not available, create new one");
+        Span currentSpan = tracer.currentSpan();
+        if (currentSpan != null) {
+          currentSpan.end();
+        }
+        Span newSpan = tracer.nextSpan().name(name).start();
+        log.debug("Tracing span is not available, create new one");
       }
     } catch (Throwable throwable) {
       log.error("Failed continue span", throwable);

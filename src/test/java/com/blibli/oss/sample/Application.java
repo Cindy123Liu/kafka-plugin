@@ -31,7 +31,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
-import rx.Observable;
+import io.reactivex.rxjava3.core.Observable;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -55,7 +55,7 @@ public class Application {
           .name(aLong.toString())
           .build();
 
-      kafkaProducer.send("hello_new", model).toBlocking().value();
+      kafkaProducer.send("hello_new", model).blockingGet();
     });
   }
 

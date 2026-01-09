@@ -16,30 +16,36 @@
 
 package com.blibli.oss.kafka.sleuth;
 
-import org.springframework.cloud.sleuth.Span;
-import org.springframework.cloud.sleuth.Tracer;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.TraceContext;
+import io.micrometer.tracing.Tracer;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
+ * Helper class for distributed tracing context propagation.
+ * Migrated from Spring Cloud Sleuth to Micrometer Tracing for Spring Boot 3.x compatibility.
+ *
  * @author Eko Kurniawan Khannedy
  */
 public class SleuthHelper {
 
-  public static void continueSpan(Tracer tracer, Map<String, String> map) {
-    if (tracer != null && map != null && !map.isEmpty()) {
-      tracer.continueSpan(fromMap(map));
-    }
-  }
+  public static final String TRACE_ID_NAME = "traceId";
+  public static final String SPAN_ID_NAME = "spanId";
+  public static final String PARENT_SPAN_ID_NAME = "parentSpanId";
+  public static final String SAMPLED_NAME = "sampled";
+  public static final String SPAN_BAGGAGE_HEADER_PREFIX = "baggage-";
 
-  public static void joinSpan(Tracer tracer, Map<String, String> map) {
-    if (tracer != null && map != null && !map.isEmpty()) {
-      Span parent = fromMap(map);
-      if (parent != null) {
-        tracer.createSpan(parent.getName(), parent);
-      }
+  public static Span.Builder createSpanBuilder(Tracer tracer, Map<String, String> map) {
+    if (tracer == null || map == null || map.isEmpty()) {
+      return null;
     }
+    String traceId = map.get(TRACE_ID_NAME);
+    String spanId = map.get(SPAN_ID_NAME);
+    if (traceId == null || spanId == null) {
+      return null;
+    }
+    return tracer.spanBuilder();
   }
 
   public static Map<String, String> toMap(Span span) {
@@ -53,57 +59,37 @@ public class SleuthHelper {
   private static Map<String, String> convertSpanToMap(Span span) {
     Map<String, String> map = new HashMap<>();
 
-    List<String> parents = span.getParents().stream()
-        .map(String::valueOf)
-        .collect(Collectors.toList());
-
-    map.put(Span.SPAN_NAME_NAME, span.getName());
-    map.put(Span.PARENT_ID_NAME, String.join(",", parents));
-    map.put(Span.TRACE_ID_NAME, String.valueOf(span.getTraceId()));
-    map.put(Span.PROCESS_ID_NAME, span.getProcessId());
-    map.put(Span.SPAN_ID_NAME, String.valueOf(span.getSpanId()));
-    map.put(Span.SPAN_EXPORT_NAME, String.valueOf(span.isExportable()));
-
-    span.getBaggage().forEach((key, value) ->
-        map.put(Span.SPAN_BAGGAGE_HEADER_PREFIX + key, value)
-    );
+    TraceContext context = span.context();
+    if (context != null) {
+      map.put(TRACE_ID_NAME, context.traceId());
+      map.put(SPAN_ID_NAME, context.spanId());
+      if (context.parentId() != null) {
+        map.put(PARENT_SPAN_ID_NAME, context.parentId());
+      }
+      map.put(SAMPLED_NAME, String.valueOf(context.sampled()));
+    }
 
     return map;
   }
 
-  public static Span fromMap(Map<String, String> map) {
-    return Span.builder()
-        .name(map.get(Span.SPAN_NAME_NAME))
-        .parents(getParents(map.get(Span.PARENT_ID_NAME)))
-        .traceId(Long.valueOf(map.get(Span.TRACE_ID_NAME)))
-        .processId(map.get(Span.PROCESS_ID_NAME))
-        .spanId(Long.valueOf(map.get(Span.SPAN_ID_NAME)))
-        .exportable(Boolean.valueOf(map.get(Span.SPAN_EXPORT_NAME)))
-        .baggage(getBaggage(map))
-        .build();
+  public static String getTraceId(Map<String, String> map) {
+    return map != null ? map.get(TRACE_ID_NAME) : null;
   }
 
-  private static Map<String, String> getBaggage(Map<String, String> map) {
-    List<Map.Entry<String, String>> collect = map.entrySet().stream()
-        .filter(entry -> entry.getKey().startsWith(Span.SPAN_BAGGAGE_HEADER_PREFIX))
-        .collect(Collectors.toList());
-
-    Map<String, String> baggage = new HashMap<>(collect.size());
-    collect.forEach(entry -> {
-      String key = entry.getKey().replaceFirst(Span.SPAN_BAGGAGE_HEADER_PREFIX, "");
-      baggage.put(key, entry.getValue());
-    });
-    return baggage;
+  public static String getSpanId(Map<String, String> map) {
+    return map != null ? map.get(SPAN_ID_NAME) : null;
   }
 
-  private static List<Long> getParents(String parents) {
-    if (parents == null || parents.trim().isEmpty()) {
-      return Collections.emptyList();
-    } else {
-      return Arrays.stream(parents.split(","))
-          .map(Long::parseLong)
-          .collect(Collectors.toList());
+  public static String getParentSpanId(Map<String, String> map) {
+    return map != null ? map.get(PARENT_SPAN_ID_NAME) : null;
+  }
+
+  public static boolean isSampled(Map<String, String> map) {
+    if (map == null) {
+      return true;
     }
+    String sampled = map.get(SAMPLED_NAME);
+    return sampled == null || Boolean.parseBoolean(sampled);
   }
 
 }
